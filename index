@@ -1,0 +1,476 @@
+import React, { useState, useMemo } from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, LineChart, Line } from 'recharts';
+
+const SensoryAnalysis = () => {
+  // Dữ liệu thô từ bảng
+  const rawData = [
+    { name: "Nguyễn Thị Kim Tuyên", m411: [7,7,7,7,7], m495: [6,8,8,7,8], m468: [8,8,7,7,8] },
+    { name: "Nguyễn Thị Thắng", m411: [7,6,7,7,7], m495: [7,8,7,5,7], m468: [8,8,8,8,8] },
+    { name: "Lê Thị Thủy", m411: [7,7,7,4,5], m495: [7,8,7,7,7], m468: [6,6,7,7,6] },
+    { name: "Trịnh Thị Phương", m411: [8,7,6,6,6], m495: [6,6,6,5,6], m468: [8,8,8,8,8] },
+    { name: "Lê Thị Út", m411: [7,7,6,5,7], m495: [5,3,5,5,5], m468: [7,7,7,7,7] },
+    { name: "Đoàn Hải Nam", m411: [7,4,7,3,4], m495: [6,7,6,7,7], m468: [7,7,7,7,7] },
+    { name: "Lê Thị Hồng", m411: [3,3,3,3,3], m495: [6,6,6,6,6], m468: [3,3,3,3,3] },
+    { name: "Nguyễn Thị Tuyết", m411: [3,2,3,4,3], m495: [4,4,3,3,3], m468: [6,5,3,5,5] },
+    { name: "Nguyễn Văn Giang", m411: [4,4,3,3,4], m495: [4,3,3,3,3], m468: [4,3,3,3,3] },
+    { name: "Hà Thị Hằng", m411: [7,5,7,5,6], m495: [7,5,9,7,7], m468: [6,5,8,6,6] },
+    { name: "Lưu Thị Ngọc Liên", m411: [4,4,4,4,4], m495: [3,3,3,3,3], m468: [6,6,6,6,6] },
+    { name: "Trần Thị Thanh Bình", m411: [8,7,7,7,7], m495: [8,6,8,7,8], m468: [7,7,5,6,6] },
+    { name: "Nguyễn Thị Phương", m411: [9,7,8,6,7], m495: [9,6,7,8,8], m468: [7,8,8,9,9] },
+    { name: "Trần Thị Hoà", m411: [6,5,5,5,5], m495: [7,5,5,7,6], m468: [6,6,5,6,6] },
+    { name: "Hoàng Ngọc Linh", m411: [4,4,5,3,3], m495: [7,7,7,6,6], m468: [4,5,6,5,5] },
+    { name: "Đỗ Thị Việt Hà", m411: [4,4,5,5,5], m495: [6,6,5,6,6], m468: [6,7,7,7,7] },
+    { name: "Đỗ Công Minh", m411: [4,4,5,4,5], m495: [5,5,5,6,5], m468: [7,7,7,7,7] },
+    { name: "Trần Văn Thông", m411: [7,3,6,3,4], m495: [4,6,6,5,5], m468: [6,3,6,3,4] },
+    { name: "Hà Thị Diệu Linh", m411: [1,2,3,2,1], m495: [7,4,7,6,6], m468: [6,3,7,5,6] }
+  ];
+
+  const criteria = ["Mùi đầu", "Vị đầu", "Độ sánh", "Hậu vị", "Đánh giá tổng thể"];
+  
+  const [selectedView, setSelectedView] = useState('overview');
+  const [selectedSample, setSelectedSample] = useState('all');
+
+  // Hàm tính ANOVA (Analysis of Variance)
+  const calculateANOVA = (group1, group2, group3) => {
+    const allData = [...group1, ...group2, ...group3];
+    const n = allData.length;
+    const k = 3; // số nhóm
+    
+    // Grand mean
+    const grandMean = allData.reduce((a, b) => a + b, 0) / n;
+    
+    // Group means
+    const mean1 = group1.reduce((a, b) => a + b, 0) / group1.length;
+    const mean2 = group2.reduce((a, b) => a + b, 0) / group2.length;
+    const mean3 = group3.reduce((a, b) => a + b, 0) / group3.length;
+    
+    // Sum of Squares Between (SSB)
+    const ssb = group1.length * Math.pow(mean1 - grandMean, 2) +
+                group2.length * Math.pow(mean2 - grandMean, 2) +
+                group3.length * Math.pow(mean3 - grandMean, 2);
+    
+    // Sum of Squares Within (SSW)
+    const ssw = group1.reduce((sum, val) => sum + Math.pow(val - mean1, 2), 0) +
+                group2.reduce((sum, val) => sum + Math.pow(val - mean2, 2), 0) +
+                group3.reduce((sum, val) => sum + Math.pow(val - mean3, 2), 0);
+    
+    // Degrees of freedom
+    const dfb = k - 1;
+    const dfw = n - k;
+    
+    // Mean squares
+    const msb = ssb / dfb;
+    const msw = ssw / dfw;
+    
+    // F-statistic
+    const fValue = msb / msw;
+    
+    // Critical F value for α = 0.05 (approximation)
+    const fCritical = 3.17; // F(2, 54) ≈ 3.17 for α = 0.05
+    
+    return {
+      fValue: parseFloat(fValue.toFixed(4)),
+      fCritical,
+      pValue: fValue > fCritical ? '< 0.05' : '> 0.05',
+      significant: fValue > fCritical,
+      dfb, dfw, ssb: parseFloat(ssb.toFixed(2)), 
+      ssw: parseFloat(ssw.toFixed(2)),
+      msb: parseFloat(msb.toFixed(4)),
+      msw: parseFloat(msw.toFixed(4))
+    };
+  };
+
+  // Hàm tính t-test giữa 2 nhóm
+  const calculateTTest = (group1, group2) => {
+    const n1 = group1.length;
+    const n2 = group2.length;
+    
+    const mean1 = group1.reduce((a, b) => a + b, 0) / n1;
+    const mean2 = group2.reduce((a, b) => a + b, 0) / n2;
+    
+    const var1 = group1.reduce((sum, val) => sum + Math.pow(val - mean1, 2), 0) / (n1 - 1);
+    const var2 = group2.reduce((sum, val) => sum + Math.pow(val - mean2, 2), 0) / (n2 - 1);
+    
+    // Pooled standard deviation
+    const pooledVar = ((n1 - 1) * var1 + (n2 - 1) * var2) / (n1 + n2 - 2);
+    const se = Math.sqrt(pooledVar * (1/n1 + 1/n2));
+    
+    const tValue = Math.abs((mean1 - mean2) / se);
+    const df = n1 + n2 - 2;
+    
+    // Critical t value for α = 0.05, two-tailed (approximation)
+    const tCritical = 2.00; // t(36) ≈ 2.00 for α = 0.05
+    
+    return {
+      tValue: parseFloat(tValue.toFixed(4)),
+      tCritical,
+      significant: tValue > tCritical,
+      meanDiff: parseFloat((mean1 - mean2).toFixed(2)),
+      df
+    };
+  };
+
+  // Tính ANOVA cho từng tiêu chí
+  const anovaResults = useMemo(() => {
+    return criteria.map((criterion, idx) => {
+      const group1 = rawData.map(d => d.m411[idx]);
+      const group2 = rawData.map(d => d.m495[idx]);
+      const group3 = rawData.map(d => d.m468[idx]);
+      
+      return {
+        criterion,
+        ...calculateANOVA(group1, group2, group3)
+      };
+    });
+  }, []);
+
+  // Tính t-test cho các cặp mẫu
+  const tTestResults = useMemo(() => {
+    const pairs = [
+      { pair: '411 vs 495', samples: ['m411', 'm495'] },
+      { pair: '411 vs 468', samples: ['m411', 'm468'] },
+      { pair: '495 vs 468', samples: ['m495', 'm468'] }
+    ];
+
+    return criteria.map((criterion, idx) => {
+      const results = pairs.map(({ pair, samples }) => {
+        const group1 = rawData.map(d => d[samples[0]][idx]);
+        const group2 = rawData.map(d => d[samples[1]][idx]);
+        
+        return {
+          pair,
+          ...calculateTTest(group1, group2)
+        };
+      });
+
+      return { criterion, tests: results };
+    });
+  }, []);
+
+  // ANOVA cho điểm tổng thể
+  const overallANOVA = useMemo(() => {
+    const group1 = rawData.map(d => d.m411.reduce((a,b) => a+b, 0) / 5);
+    const group2 = rawData.map(d => d.m495.reduce((a,b) => a+b, 0) / 5);
+    const group3 = rawData.map(d => d.m468.reduce((a,b) => a+b, 0) / 5);
+    
+    return calculateANOVA(group1, group2, group3);
+  }, []);
+
+  // Tính toán thống kê
+  const statistics = useMemo(() => {
+    const calcStats = (sampleKey) => {
+      const allScores = rawData.map(d => d[sampleKey]);
+      const criteriaStats = criteria.map((criterion, idx) => {
+        const scores = allScores.map(s => s[idx]);
+        const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+        const sorted = [...scores].sort((a, b) => a - b);
+        const std = Math.sqrt(scores.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / scores.length);
+        
+        return {
+          criterion,
+          mean: parseFloat(mean.toFixed(2)),
+          std: parseFloat(std.toFixed(2)),
+          min: Math.min(...scores),
+          max: Math.max(...scores),
+          median: sorted[Math.floor(sorted.length / 2)]
+        };
+      });
+      
+      const overallMean = criteriaStats.reduce((sum, c) => sum + c.mean, 0) / criteriaStats.length;
+      
+      return { criteriaStats, overallMean: parseFloat(overallMean.toFixed(2)) };
+    };
+
+    return {
+      m411: calcStats('m411'),
+      m495: calcStats('m495'),
+      m468: calcStats('m468')
+    };
+  }, []);
+
+  // Dữ liệu cho biểu đồ so sánh tổng thể
+  const comparisonData = criteria.map((criterion, idx) => ({
+    criterion: criterion.replace(' ', '\n'),
+    'Mẫu 411': statistics.m411.criteriaStats[idx].mean,
+    'Mẫu 495': statistics.m495.criteriaStats[idx].mean,
+    'Mẫu 468': statistics.m468.criteriaStats[idx].mean
+  }));
+
+  // Dữ liệu cho radar chart
+  const radarData = criteria.map((criterion, idx) => ({
+    criterion: criterion,
+    'Mẫu 411': statistics.m411.criteriaStats[idx].mean,
+    'Mẫu 495': statistics.m495.criteriaStats[idx].mean,
+    'Mẫu 468': statistics.m468.criteriaStats[idx].mean
+  }));
+
+  // Dữ liệu điểm tổng thể mỗi người
+  const individualScores = rawData.map(person => ({
+    name: person.name.split(' ').slice(-2).join(' '),
+    'Mẫu 411': parseFloat((person.m411.reduce((a,b) => a+b, 0) / 5).toFixed(1)),
+    'Mẫu 495': parseFloat((person.m495.reduce((a,b) => a+b, 0) / 5).toFixed(1)),
+    'Mẫu 468': parseFloat((person.m468.reduce((a,b) => a+b, 0) / 5).toFixed(1))
+  }));
+
+  // Phân tích sở thích
+  const preferenceAnalysis = useMemo(() => {
+    const preferences = rawData.map(person => {
+      const avg411 = person.m411.reduce((a,b) => a+b, 0) / 5;
+      const avg495 = person.m495.reduce((a,b) => a+b, 0) / 5;
+      const avg468 = person.m468.reduce((a,b) => a+b, 0) / 5;
+      
+      const max = Math.max(avg411, avg495, avg468);
+      if (avg411 === max) return '411';
+      if (avg495 === max) return '495';
+      return '468';
+    });
+
+    return {
+      'm411': preferences.filter(p => p === '411').length,
+      'm495': preferences.filter(p => p === '495').length,
+      'm468': preferences.filter(p => p === '468').length
+    };
+  }, []);
+
+  const preferenceData = [
+    { sample: 'Mẫu 411', count: preferenceAnalysis.m411 },
+    { sample: 'Mẫu 495', count: preferenceAnalysis.m495 },
+    { sample: 'Mẫu 468', count: preferenceAnalysis.m468 }
+  ];
+
+  return (
+    <div className="w-full min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+          <h1 className="text-3xl font-bold text-indigo-900 mb-2">
+            Phân tích Cảm quan Sữa Gạo - TN2
+          </h1>
+          <p className="text-gray-600">Kết quả cho điểm chấp nhận của 19 người đánh giá</p>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="bg-white rounded-xl shadow-lg p-4 mb-6">
+          <div className="flex gap-2 flex-wrap">
+            {[
+              { id: 'overview', label: '📊 Tổng quan' },
+              { id: 'comparison', label: '📈 So sánh mẫu' },
+              { id: 'individual', label: '👥 Cá nhân' },
+              { id: 'preference', label: '⭐ Sở thích' }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setSelectedView(tab.id)}
+                className={`px-6 py-3 rounded-lg font-semibold transition-all ${
+                  selectedView === tab.id
+                    ? 'bg-indigo-600 text-white shadow-md'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tổng quan */}
+        {selectedView === 'overview' && (
+          <div className="space-y-6">
+            {/* Thẻ thống kê */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { sample: 'Mẫu 411 (SX 9/2024)', data: statistics.m411, color: 'blue' },
+                { sample: 'Mẫu 495 (SX 3/2025)', data: statistics.m495, color: 'green' },
+                { sample: 'Mẫu 468 (SX 6/2025)', data: statistics.m468, color: 'purple' }
+              ].map(({ sample, data, color }) => (
+                <div key={sample} className="bg-white rounded-xl shadow-lg p-6">
+                  <h3 className={`text-xl font-bold text-${color}-700 mb-4`}>{sample}</h3>
+                  <div className="space-y-3">
+                    <div className={`text-4xl font-bold text-${color}-600`}>
+                      {data.overallMean}
+                    </div>
+                    <p className="text-sm text-gray-600">Điểm trung bình tổng thể</p>
+                    <div className="border-t pt-3 space-y-1">
+                      {data.criteriaStats.map(stat => (
+                        <div key={stat.criterion} className="flex justify-between text-sm">
+                          <span className="text-gray-600">{stat.criterion}</span>
+                          <span className="font-semibold">{stat.mean}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Biểu đồ radar */}
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">Profile cảm quan</h3>
+              <ResponsiveContainer width="100%" height={400}>
+                <RadarChart data={radarData}>
+                  <PolarGrid />
+                  <PolarAngleAxis dataKey="criterion" />
+                  <PolarRadiusAxis angle={90} domain={[0, 9]} />
+                  <Radar name="Mẫu 411" dataKey="Mẫu 411" stroke="#3B82F6" fill="#3B82F6" fillOpacity={0.3} />
+                  <Radar name="Mẫu 495" dataKey="Mẫu 495" stroke="#10B981" fill="#10B981" fillOpacity={0.3} />
+                  <Radar name="Mẫu 468" dataKey="Mẫu 468" stroke="#8B5CF6" fill="#8B5CF6" fillOpacity={0.3} />
+                  <Legend />
+                  <Tooltip />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {/* So sánh mẫu */}
+        {selectedView === 'comparison' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">So sánh điểm theo tiêu chí</h3>
+              <ResponsiveContainer width="100%" height={400}>
+                <BarChart data={comparisonData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="criterion" />
+                  <YAxis domain={[0, 9]} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="Mẫu 411" fill="#3B82F6" />
+                  <Bar dataKey="Mẫu 495" fill="#10B981" />
+                  <Bar dataKey="Mẫu 468" fill="#8B5CF6" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Bảng thống kê chi tiết */}
+            <div className="bg-white rounded-xl shadow-lg p-6 overflow-x-auto">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">Thống kê chi tiết</h3>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b-2 border-gray-300">
+                    <th className="text-left py-2 px-4">Tiêu chí</th>
+                    <th className="text-left py-2 px-4">Mẫu</th>
+                    <th className="text-center py-2 px-4">TB</th>
+                    <th className="text-center py-2 px-4">SD</th>
+                    <th className="text-center py-2 px-4">Min</th>
+                    <th className="text-center py-2 px-4">Max</th>
+                    <th className="text-center py-2 px-4">Median</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {criteria.map((criterion, idx) => (
+                    <React.Fragment key={criterion}>
+                      <tr className="border-b hover:bg-gray-50">
+                        <td className="py-2 px-4 font-semibold" rowSpan="3">{criterion}</td>
+                        <td className="py-2 px-4 text-blue-600">411</td>
+                        <td className="text-center py-2 px-4">{statistics.m411.criteriaStats[idx].mean}</td>
+                        <td className="text-center py-2 px-4">{statistics.m411.criteriaStats[idx].std}</td>
+                        <td className="text-center py-2 px-4">{statistics.m411.criteriaStats[idx].min}</td>
+                        <td className="text-center py-2 px-4">{statistics.m411.criteriaStats[idx].max}</td>
+                        <td className="text-center py-2 px-4">{statistics.m411.criteriaStats[idx].median}</td>
+                      </tr>
+                      <tr className="border-b hover:bg-gray-50">
+                        <td className="py-2 px-4 text-green-600">495</td>
+                        <td className="text-center py-2 px-4">{statistics.m495.criteriaStats[idx].mean}</td>
+                        <td className="text-center py-2 px-4">{statistics.m495.criteriaStats[idx].std}</td>
+                        <td className="text-center py-2 px-4">{statistics.m495.criteriaStats[idx].min}</td>
+                        <td className="text-center py-2 px-4">{statistics.m495.criteriaStats[idx].max}</td>
+                        <td className="text-center py-2 px-4">{statistics.m495.criteriaStats[idx].median}</td>
+                      </tr>
+                      <tr className="border-b hover:bg-gray-50">
+                        <td className="py-2 px-4 text-purple-600">468</td>
+                        <td className="text-center py-2 px-4">{statistics.m468.criteriaStats[idx].mean}</td>
+                        <td className="text-center py-2 px-4">{statistics.m468.criteriaStats[idx].std}</td>
+                        <td className="text-center py-2 px-4">{statistics.m468.criteriaStats[idx].min}</td>
+                        <td className="text-center py-2 px-4">{statistics.m468.criteriaStats[idx].max}</td>
+                        <td className="text-center py-2 px-4">{statistics.m468.criteriaStats[idx].median}</td>
+                      </tr>
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Đánh giá cá nhân */}
+        {selectedView === 'individual' && (
+          <div className="bg-white rounded-xl shadow-lg p-6">
+            <h3 className="text-xl font-bold text-gray-800 mb-4">Điểm trung bình của từng người đánh giá</h3>
+            <ResponsiveContainer width="100%" height={600}>
+              <BarChart data={individualScores} layout="horizontal">
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis type="number" domain={[0, 9]} />
+                <YAxis type="category" dataKey="name" width={120} />
+                <Tooltip />
+                <Legend />
+                <Bar dataKey="Mẫu 411" fill="#3B82F6" />
+                <Bar dataKey="Mẫu 495" fill="#10B981" />
+                <Bar dataKey="Mẫu 468" fill="#8B5CF6" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {/* Phân tích sở thích */}
+        {selectedView === 'preference' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">Mẫu được ưa thích nhất</h3>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={preferenceData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="sample" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#8B5CF6" label={{ position: 'top' }} />
+                </BarChart>
+              </ResponsiveContainer>
+              <div className="mt-4 p-4 bg-indigo-50 rounded-lg">
+                <p className="text-gray-700">
+                  <strong>Kết luận:</strong> Trong {rawData.length} người đánh giá, 
+                  <span className="font-bold text-indigo-700"> Mẫu {
+                    preferenceAnalysis.m411 >= preferenceAnalysis.m495 && preferenceAnalysis.m411 >= preferenceAnalysis.m468 ? '411' :
+                    preferenceAnalysis.m495 >= preferenceAnalysis.m468 ? '495' : '468'
+                  }</span> được ưa thích nhất với {Math.max(preferenceAnalysis.m411, preferenceAnalysis.m495, preferenceAnalysis.m468)} lượt chọn.
+                </p>
+              </div>
+            </div>
+
+            {/* Insights chính */}
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">🔍 Nhận xét chính</h3>
+              <div className="space-y-3">
+                <div className="p-4 bg-blue-50 rounded-lg">
+                  <h4 className="font-semibold text-blue-900 mb-2">Mẫu 411 (SX 9/2024)</h4>
+                  <p className="text-sm text-gray-700">
+                    Điểm TB: {statistics.m411.overallMean} - 
+                    Điểm cao nhất: {criteria[statistics.m411.criteriaStats.findIndex(s => s.mean === Math.max(...statistics.m411.criteriaStats.map(x => x.mean)))]} 
+                    ({Math.max(...statistics.m411.criteriaStats.map(x => x.mean))})
+                  </p>
+                </div>
+                <div className="p-4 bg-green-50 rounded-lg">
+                  <h4 className="font-semibold text-green-900 mb-2">Mẫu 495 (SX 3/2025)</h4>
+                  <p className="text-sm text-gray-700">
+                    Điểm TB: {statistics.m495.overallMean} - 
+                    Điểm cao nhất: {criteria[statistics.m495.criteriaStats.findIndex(s => s.mean === Math.max(...statistics.m495.criteriaStats.map(x => x.mean)))]} 
+                    ({Math.max(...statistics.m495.criteriaStats.map(x => x.mean))})
+                  </p>
+                </div>
+                <div className="p-4 bg-purple-50 rounded-lg">
+                  <h4 className="font-semibold text-purple-900 mb-2">Mẫu 468 (SX 6/2025)</h4>
+                  <p className="text-sm text-gray-700">
+                    Điểm TB: {statistics.m468.overallMean} - 
+                    Điểm cao nhất: {criteria[statistics.m468.criteriaStats.findIndex(s => s.mean === Math.max(...statistics.m468.criteriaStats.map(x => x.mean)))]} 
+                    ({Math.max(...statistics.m468.criteriaStats.map(x => x.mean))})
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default SensoryAnalysis;
